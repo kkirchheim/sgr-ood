@@ -1,0 +1,4 @@
+_target_: myevo.DefaultMutation
+options: ["remove", "add"]
+mutation_rate: 0.5
+max_depth: 2 #deprecated

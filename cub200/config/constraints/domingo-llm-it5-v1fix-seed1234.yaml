@@ -1,0 +1,7 @@
+- exists x (label(x) = a_beak and size(x) = small and color(x) = yellow and pattern(x) = solid)
+- exists x (label(x) = a_bird and color(x) = grey)
+- exists x (label(x) = a_bird and location(x) = center)
+- exists x (label(x) = a_bird and size(x) = large and location(x) = center)
+- exists x exists y (containment(x,y) = inside and label(x) = a_eye and label(y) = a_bird)
+- exists x exists y (containment(x,y) = inside and label(x) = a_eye and label(y) = a_head)
+- forall x (label(x) = a_head -> size(x) != large)

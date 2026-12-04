@@ -1,0 +1,46 @@
+# Fusion of expert-conj (positive-evidence motifs -> positive MLN weights, honest
+# bounded-count interpretation) with the rotation-discriminative constraints of
+# expert-neg4, re-expressed in the SAME positive-evidence form ("an ID-typical
+# motif is present") so they also carry positive weights instead of being
+# violation counts.
+#
+#   = expert-conj
+#     + aspect motifs   (mouth/eye correctly wide, ear correctly tall)
+#     + directional motifs (nose-above-mouth, ear-lateral-to-nose)
+#
+# The eyes-side-by-side motif that detects rot90/270 is ALREADY in expert-conj
+# (eye-eye rel_position = left); its absence under 90/270 is the positive twin of
+# expert-neg4's eyes-stacked violation count, so no separate constraint is added.
+
+# ensuring existence of objects
+- exists x label(x) = a_face
+- exists x label(x) = an_eye
+- exists x label(x) = hair
+- exists x label(x) = a_chin
+- exists x label(x) = a_forehead
+
+# encoding size and position (presence of a correctly-placed part)
+- exists x (label(x) = a_face and location(x) = center)
+- exists x (label(x) = a_nose and size(x) = small and location(x) = center)
+- exists x (label(x) = a_neck and (location(x) = lower_left or location(x) = lower_right))
+
+# encoding aspect ratio (presence of a correctly-oriented part) -- detects rot90/270
+- exists x (label(x) = a_mouth and aspect(x) = wide)
+- exists x (label(x) = an_eye and aspect(x) = wide)
+- exists x (label(x) = an_ear and aspect(x) = tall)
+
+# encoding geometric constraints (presence of the geometric motif)
+- exists x exists y label(x) = an_eye and label(y) = an_eye and rel_position(x,y) = left
+- exists x exists y (label(x) = a_mouth and label(y) = an_eye and rel_position(x,y) = below)
+- exists x exists y (label(x) = a_mouth and label(y) = a_forehead and rel_position(x,y) = below)
+- exists x exists y (label(x) = a_chin and label(y) = a_mouth and rel_position(x,y) = below)
+- exists x exists y (label(x) = a_nose and label(y) = a_mouth and rel_position(x,y) = above)
+- exists x exists y (label(x) = an_ear and label(y) = a_nose and (rel_position(x,y) = left or rel_position(x,y) = right))
+
+# containment motifs (part correctly inside the face/head)
+- exists x exists y (label(x) = an_eye and label(y) = a_face and containment(x,y) = inside)
+- exists x exists y (label(x) = a_mouth and label(y) = a_face and containment(x,y) = inside)
+- exists x exists y (label(x) = a_chin and label(y) = a_face and containment(x,y) = inside)
+- exists x exists y (label(x) = a_nose and label(y) = a_face and containment(x,y) = inside)
+
+- exists x exists y (label(x) = a_face and label(y) = a_head and containment(x,y) = inside)

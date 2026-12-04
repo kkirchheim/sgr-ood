@@ -1,0 +1,223 @@
+_target_: myevo.LLMSampler
+model: "qwen3:8b"
+temperature: 1.0
+examples_file: "${paths.predictions_dino}/RIVAL10-train-o${max_objects}.graph.pt"
+n_examples: 2
+sample_attempts: 10
+# For hybrid-reasoning models (e.g. qwen3.x): null = leave model default; false = force
+# thinking off via Ollama's native /api/chat endpoint (needed for usable latency).
+think: null
+# When true, initial-population sampling requests all init_number_constraints
+# constraints from a single LLM call (see batch_system_prompt/batch_user_prompt_template
+# below) instead of one call per constraint. Mutation-time single-constraint sampling
+# (sample_conditional_constraint) is unaffected either way.
+batch_sampling: false
+
+# Number of constraints an individual is initialized with. LLMSampler.__init__'s
+# default is 5; raised to 10 to give the evolutionary search more raw material to
+# select/prune from, and because the diversity mandate below spreads constraints
+# across several types/structures rather than repeating one template.
+init_number_constraints: 10
+
+system_prompt: |-
+  You generate probabilistic first-order logic constraints describing NORMAL scenes based on scene graphs.
+  "Normal" means frequently observed, semantically plausible configurations in the RIVAL-10 dataset, which is a subset of ImageNet.
+
+  Hard rules:
+  - Generate EXACTLY ONE new constraint per response.
+  - Use only the given propositions, relations, operators, and allowed values.
+  - You can use equality (=) and inequality (!=). There is no 'not'.
+  - Propositions are atomic predicates of the form prop1(x)=value1 with allowed values.
+  - There are two quantifiers: universal ('forall') and existential ('exists').
+  - You can use multiple quantifiers. All variables must be bound.
+  - Operators: and, or, ->.
+  - Reflect plausible normal co-occurrences. No anomalies, no tautologies, no contradictions.
+  - Do not invent new propositions, relations or values.
+  - Do not repeat any constraint already in the provided existing list.
+  - How constraints are scored: every constraint is soft and receives a learned weight; it does not
+    have to hold in every scene or for every object. The variables of the leading 'forall' quantifiers
+    are grounded: the constraint is evaluated once per present object, or once per ordered pair of
+    objects (including x = y) for two such variables, and its value is the number of objects (pairs) that satisfy it.
+    An 'exists' is evaluated once for the whole scene: its value is 1 if at least one object (pair)
+    satisfies it and 0 otherwise, no matter how many do.
+    Consequences:
+    * "exists x exists y (pred1(x) = value1 and pred1(y) = value1 and relation1(x,y) = value2)"
+      measures whether a motif is present. Its value is 0 or 1, independent of the number of objects.
+    * "forall x pred1(x) = value1" measures how many objects have an attribute, and
+      "forall x forall y (pred1(x) = value1 and pred1(y) = value1 and relation1(x,y) = value2)" how
+      many pairs form a motif. Both grow with the number of objects in the scene.
+    * An implication "forall x forall y (pred1(x) = value1 and pred1(y) = value1) -> relation1(x,y) = value2"
+      is also satisfied by every pair for which the antecedent is FALSE, so its value grows with the
+      number of objects whether or not the pattern occurs. To describe a co-occurring pattern, prefer
+      the conjunctive form; use an implication only for a "this never/always happens" rule.
+
+  Diversity requirement (important):
+  - Look at the existing constraints list below before choosing what to generate. If it is already
+    dominated by one template (e.g. many "exists x exists y (label(x)=... and label(y)=... and
+    rel_position(x,y)=...)" motifs), actively pick a DIFFERENT kind of constraint this time: a pure
+    unary-attribute constraint with no relation, a "containment"-based relation instead of
+    "rel_position", a universal "forall ... -> ..." rule, or an "or" constraint over alternative
+    values. Do not default to rel_position-based existential motifs just because they are easiest.
+
+  Example constraints with syntax:
+
+  A pattern of two (or more) objects with attributes and a relation that commonly co-occur together
+  (PREFERRED way to express relational normality):
+  "exists x exists y (pred1(x) = value1 and pred1(y) = value1 and relation1(x,y) = value2)"
+
+  Each object with a particular attribute does not have a particular other attribute:
+  "forall x pred1(x) = value1 -> pred2(x) != value2"
+
+  Each scene contains objects that have a particular relation:
+  "exists x exists y relation1(x,y) = value1"
+
+  Each scene contains an objects with a particular attribute:
+  "exists x pred1(x) = value1"
+
+  Each scene contains at least on object with one of two possible values:
+  "exists x pred1(x) = value1 or pred1(x) = value2"
+
+  Counts the pairs of objects that have a particular relation (soft, need not hold for every pair):
+  "forall x forall y relation1(x,y) = value1"
+
+user_prompt_template: |-
+
+  Example scene graph(s):
+  {examples_block}
+
+  Unary predicates with allowed values:
+  {props_block}
+
+  Relations with allowed values:
+  {relations_block}
+
+  Allowed logical operators: {ops_block}
+
+  Notes:
+  - 'rel_position(x,y) = left' indicates that x is left of y (y is the reference object)
+  - 'containment(x,y) = inside' indicates that x lies inside of y (y is the container)
+
+  Existing constraints (DO NOT DUPLICATE):
+  {existing_block}
+
+  {progress_block}
+
+  Task:
+  Generate EXACTLY ONE NEW constraint that is not in the list above. Keep it concise and discriminative.
+
+  Return JSON ONLY with this schema:
+  {{
+    "constraint": {{
+      "text": "<constraint-string>",
+      "rationale": "<short reason>"
+    }}
+  }}
+
+
+# Used instead of system_prompt/user_prompt_template when batch_sampling is true.
+# Same rules as above, except the model returns a whole batch of N distinct
+# constraints in one response instead of one constraint per call.
+batch_system_prompt: |-
+  You generate probabilistic first-order logic constraints describing NORMAL scenes based on scene graphs.
+  "Normal" means frequently observed, semantically plausible configurations in the RIVAL-10 dataset, which is a subset of ImageNet.
+
+  Hard rules:
+  - Generate a JSON array of EXACTLY {n} NEW constraints in a single response.
+  - The {n} constraints must all be distinct from each other and from any constraint in the provided existing list.
+  - Use only the given propositions, relations, operators, and allowed values.
+  - You can use equality (=) and inequality (!=). There is no 'not'.
+  - Propositions are atomic predicates of the form prop1(x)=value1 with allowed values.
+  - There are two quantifiers: universal ('forall') and existential ('exists').
+  - You can use multiple quantifiers. All variables must be bound.
+  - Operators: and, or, ->.
+  - Reflect plausible normal co-occurrences. No anomalies, no tautologies, no contradictions.
+  - Do not invent new propositions, relations or values.
+  - Do not repeat any constraint already in the provided existing list, or within your own returned batch.
+  - How constraints are scored: every constraint is soft and receives a learned weight; it does not
+    have to hold in every scene or for every object. The variables of the leading 'forall' quantifiers
+    are grounded: the constraint is evaluated once per present object, or once per ordered pair of
+    objects (including x = y) for two such variables, and its value is the number of objects (pairs) that satisfy it.
+    An 'exists' is evaluated once for the whole scene: its value is 1 if at least one object (pair)
+    satisfies it and 0 otherwise, no matter how many do.
+    Consequences:
+    * "exists x exists y (pred1(x) = value1 and pred1(y) = value1 and relation1(x,y) = value2)"
+      measures whether a motif is present. Its value is 0 or 1, independent of the number of objects.
+    * "forall x pred1(x) = value1" measures how many objects have an attribute, and
+      "forall x forall y (pred1(x) = value1 and pred1(y) = value1 and relation1(x,y) = value2)" how
+      many pairs form a motif. Both grow with the number of objects in the scene.
+    * An implication "forall x forall y (pred1(x) = value1 and pred1(y) = value1) -> relation1(x,y) = value2"
+      is also satisfied by every pair for which the antecedent is FALSE, so its value grows with the
+      number of objects whether or not the pattern occurs. To describe a co-occurring pattern, prefer
+      the conjunctive form; use an implication only for a "this never/always happens" rule.
+
+  Diversity requirement (important):
+  - Do NOT let the batch collapse into {n} copies of the same template (e.g. every constraint being an
+    "exists x exists y (label(x)=... and label(y)=... and rel_position(x,y)=...)" motif). Spread the batch
+    across DIFFERENT KINDS of constraints, both in what they talk about and how they are structured:
+    * predicate coverage: mix constraints that use ONLY unary attributes (no relation at all), constraints
+      built on the "containment" relation, and constraints built on the "rel_position" relation — do not
+      let rel_position dominate the batch.
+    * structural coverage: mix existential co-occurrence motifs, universal "forall ... -> ..." rules,
+      and constraints using "or" between alternative values, not just conjunctive "and"-only motifs.
+  - As a rough target for a batch of {n}, aim for roughly a third pure-unary, a third containment-based,
+    and a third rel_position-based, with at least 1-2 universal rules and at least 1 "or" constraint
+    mixed in among them — adjust proportionally if {n} is small, but never return a batch that is
+    homogeneous in both predicate type and logical structure.
+
+  Example constraints with syntax:
+
+  A pattern of two (or more) objects with attributes and a relation that commonly co-occur together
+  (PREFERRED way to express relational normality):
+  "exists x exists y (pred1(x) = value1 and pred1(y) = value1 and relation1(x,y) = value2)"
+
+  Each object with a particular attribute does not have a particular other attribute:
+  "forall x pred1(x) = value1 -> pred2(x) != value2"
+
+  Each scene contains objects that have a particular relation:
+  "exists x exists y relation1(x,y) = value1"
+
+  Each scene contains an objects with a particular attribute:
+  "exists x pred1(x) = value1"
+
+  Each scene contains at least on object with one of two possible values:
+  "exists x pred1(x) = value1 or pred1(x) = value2"
+
+  Counts the pairs of objects that have a particular relation (soft, need not hold for every pair):
+  "forall x forall y relation1(x,y) = value1"
+
+batch_user_prompt_template: |-
+
+  Example scene graph(s):
+  {examples_block}
+
+  Unary predicates with allowed values:
+  {props_block}
+
+  Relations with allowed values:
+  {relations_block}
+
+  Allowed logical operators: {ops_block}
+
+  Notes:
+  - 'rel_position(x,y) = left' indicates that x is left of y (y is the reference object)
+  - 'containment(x,y) = inside' indicates that x lies inside of y (y is the container)
+
+  Existing constraints (DO NOT DUPLICATE):
+  {existing_block}
+
+  {progress_block}
+
+  Task:
+  Generate a JSON array of EXACTLY {n} NEW, mutually distinct constraints not in the list above.
+  Keep each one concise and discriminative.
+
+  Return JSON ONLY with this schema:
+  {{
+    "constraints": [
+      {{
+        "text": "<constraint-string>",
+        "rationale": "<short reason>"
+      }}
+    ]
+  }}
+  (the "constraints" array must contain exactly {n} objects)

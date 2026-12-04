@@ -1,0 +1,159 @@
+defaults:
+  - selector: pareto
+  - sampler: random
+  - mutation: default
+  - _self_
+  - optional local: default
+  - override hydra/job_logging: colorlog
+  - override hydra/hydra_logging: colorlog
+
+
+hydra:
+  job_logging:
+    handlers:
+      file:
+        filename: ${hydra.runtime.output_dir}/${hydra.job.name}.log
+  job:
+    chdir: False
+  run:
+    dir: ./outputs/${oc.env:SLURM_JOB_ID}/
+
+crossover:
+  _target_: myevo.RandomSubsetCrossover
+
+
+seed: 1234
+
+# Make the search reproducible at a fixed `seed`: derive each individual's RNG stream from
+# its task index rather than from the worker that happened to get it, and reseed
+# crossover/mutation per child. Off by default so historical behaviour is unchanged.
+deterministic_rng: false
+
+
+log_every: 10
+
+backbone: "resnet-50"
+max_objects: 5
+init_num_constraints: 50
+n_generations: 100
+population_size: 100
+
+
+objective:
+  _target_: myevo.FitnessAUROC
+  alpha: 0.00001
+  compiler: None
+  domain: None
+  n_seeds: 1
+  dataset: "Textures"
+  train_on: "RIVAL10-train"
+  validate_on: "RIVAL10-train"
+  paths: ${paths}
+
+  mln:
+    # statistic of a formula (compiler.GROUNDINGS): leading = ground the leading forall chain
+    # (default since 2026-10-31); prenex = polarity rule (all results up to 2026-10-31, equal to
+    # leading on every KB formula); clausal = R&D Table 2; counting = original sgr-ood compiler
+    grounding: leading
+    # pseudo = pseudo-likelihood, relation channels (cfg.relations) flipped over object pairs
+    # (since 2026-11-01); pseudo-legacy = sgr-ood (channel type guessed from the value count, so
+    # rel_position was never flipped on pairs; on CUB-200 channels got each other's value ranges)
+    loss: "pseudo"
+    device: "cuda"
+    epochs: 5  # L-BFGS iterations (max_iter) on the full batch; 1 = the paper's single step
+    line_search: strong_wolfe  # null = fixed-lr step (the paper); 1/5/20/100 sweep: scripts/run-iter-sweep.sh
+    pll_batch_size: 400000
+    lr: 0.1
+    progress: False
+    init: 0.0
+    max_objects: ${max_objects}
+
+
+operators:
+  - "and"
+  - "->"
+  - "or"
+
+
+
+paths:
+  predictions_root: "${oc.env:SGR_DATA}/rival10/predictions/"
+  predictions: "${paths.predictions_root}/${backbone}/"
+  predictions_dino: "${paths.predictions_root}/dino/"
+  datasets: "${oc.env:SGR_DATA}/datasets/"
+
+
+
+
+# Set up constants
+dino_labels:
+- "wing"
+- "beak"
+- "eye"
+- "leg"
+- "wheel"
+- "horns"
+- "ear"
+- "tail"
+- "truck"
+- "car"
+- "plane"
+- "ship"
+- "cat"
+- "dog"
+- "horse"
+- "zebra"
+- "deer"
+- "frog"
+- "bird"
+- "text"
+- "head"
+- "water"
+- "license plate"
+- "road"
+- "branch"
+- "tongue"
+- "chimney"
+- "sail"
+
+classes:
+- "wing"
+- "beak"
+- "eye"
+- "leg"
+- "wheel"
+- "horns"
+- "ear"
+- "tail"
+- "truck"
+- "car"
+- "plane"
+- "ship"
+- "cat"
+- "dog"
+- "horse"
+- "zebra"
+- "deer"
+- "frog"
+- "bird"
+- "text"
+- "head"
+- "water"
+- "license_plate"
+- "road"
+- "branch"
+- "tongue"
+- "chimney"
+- "sail"
+
+attributes:
+- "label"
+- "size"
+- "location"
+- "aspect"
+
+
+relations:
+- "rel_position"
+- "containment"
+

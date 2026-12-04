@@ -1,0 +1,15 @@
+_target_: evo.ParetoFrontSelector
+survival_rate: 0.5
+use_crowding_distance: True
+metrics:
+- "auroc"
+- "complexity"
+#- "aupr-id"
+#- "aupr-ood"
+#- "fpr95"
+directions:
+- "max"
+- "min"
+#- "max"
+#- "max"
+#- "min"

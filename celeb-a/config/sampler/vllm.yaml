@@ -1,0 +1,10 @@
+# LLM sampler served by vLLM: everything as in llm.yaml (prompts, examples, batch
+# sampling), but requests go to a vLLM OpenAI-compatible server instead of Ollama.
+# Select with `sampler=vllm`; override e.g. sampler.model=... or sampler.vllm_url=...
+defaults:
+  - llm
+  - _self_
+
+model: "Qwen/Qwen3-8B"
+vllm_url: "http://127.0.0.1:8003/v1"
+think: false

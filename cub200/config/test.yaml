@@ -1,0 +1,146 @@
+defaults:
+  - _self_
+  - optional local: default
+  - constraints: domingo-llm-it5-v1fix-seed1234
+  - override hydra/job_logging: colorlog
+  - override hydra/hydra_logging: colorlog
+
+# For eval_population.py — path to constraint mining run output directory
+run_dir: "outputs/"
+output: null  # default: {run_dir}/population_eval.csv
+cache: null   # default: {run_dir}/population_eval_cache.json
+
+hydra:
+  job_logging:
+    handlers:
+      file:
+        filename: ${hydra.runtime.output_dir}/${hydra.job.name}.log
+
+n_seeds: 1
+device: "cuda"
+
+# perception-robustness study: when set (e.g. "drop-0.25"), evaluate_all()
+# loads `{name}-o{max_objects}-corrupt-{corrupt_suffix}.graph.pt` for the
+# ID-test + OOD graphs instead of the clean tensors. MLN training data
+# (mln.train_on) is unaffected -- weights are always fit on clean data.
+corrupt_suffix: null
+
+backbone: "resnet50-pretrained"
+
+fit_score_dist_on: "CUB200-train"
+fit_score_dist: "uniform" # "genextreme"
+
+# where in the "label" tensor is the "class" label
+target_att_index: 0
+
+# on which dataset to evaluate as ID
+validate_on: "CUB200-test"
+
+paths:
+  root: "${oc.env:SGR_DATA}/datasets/"
+  models: "models/${backbone}/"
+  predictions: "predictions/${backbone}/"
+  predictions_dino: "predictions/dino/"
+
+
+datasets:
+#  - "LSUNCrop"
+#  - "LSUNResize"
+ # - "Textures"
+#  - "TinyImageNetCrop"
+#  - "TinyImageNetResize"
+  - "Places365"
+  - "iNaturalist"
+#  - "GaussianNoise"
+#  - "UniformNoise"
+  - "ImageNetO"
+  - "FoolingImages"
+  - "NINCO"
+
+
+
+attributes:
+- "label"
+- "size"
+- "location"
+- "aspect"
+- "color"
+- "pattern"
+
+relations:
+- "rel_position"
+- "containment"
+
+
+classes:
+- "a_bird"
+- "a_beak"
+- "a_wing"
+- "upperparts"
+- "underparts"
+- "a_breast"
+- "a_back"
+- "a_tail"
+- "a_head"
+- "a_throat"
+- "a_eye"
+- "a_leg"
+- "a_belly"
+
+
+target_att: "class"
+
+max_objects: 5
+use_label_only_mln: false
+use_label_only_logic: false
+
+# ablation detectors (opt-in)
+use_unary_only_mln: false      # MLN over unary-only sub-KB (drop relational constraints)
+use_relations_only_mln: false  # MLN over relations-only sub-KB (drop pure-unary constraints)
+use_presence_only_mln: false   # collapse scene graph to single node of per-class presence flags
+use_normalized_mln: false      # naive domain-size normalization: count / P**k
+use_damln_mln: false           # Domain-Size Aware MLN (Mittal et al. 2019): count / P**(V - a_min)
+use_object_freq: false         # control baseline: avg -log p(label), no logic/MLN at all
+use_object_count: false        # control baseline: raw -(# detected objects), no fitting at all
+use_relation_freq: false       # control baseline: avg -log p(subj label, relation, obj label)
+use_graph_knn: false           # control baseline: kNN distance over flattened scene-graph atom counts
+use_graph_knn_kb_restricted: false  # fairness control: GraphKNN restricted to exactly the atoms the
+                                # currently-loaded `constraints:` KB references (not the full vocab) --
+                                # see graph_detector.py's build_graph_knn_detector_kb_restricted
+use_atom_freq_kb_restricted: false  # empirical-frequency density (Laplace-smoothed) over the same
+                                # KB-restricted atoms -- correct control for low-dim discrete count
+                                # vectors, where kNN degenerates (see AtomFreqDetector). NOTE: superseded
+                                # by use_*_mln_features below for LLM/evolved KBs (found lossy for any
+                                # forall/implication constraint, see 2026-09-19 within-group diagnostic)
+use_graph_knn_mln_features: false   # lossless-by-construction control: kNN over n(x), the MLN's own
+                                # per-constraint satisfaction-count features (mln.constraints are exactly
+                                # what MLN.score() sums) -- see graph_detector.py's MLNFeatureVocab
+use_atom_freq_mln_features: false   # empirical-frequency density over the same lossless n(x)
+graph_knn_k: 8                 # tuned via Textures-val HPO, see experiments/2026-09-19-cub200-graph-density-baseline.md
+
+# Per-detector opt-out guards in initialize_detectors() (test.py): use_baselines is a
+# single blanket default for every neural baseline + MLN+X fusion detector (ViM, DICE,
+# Mahalanobis, SHE, NCI, NECO, MCM, KNN, fDBD, GEN, EBO, CARef, CADRef, MSP, and their
+# MLN fusions). Set use_baselines=false to run ONLY SGR (MLN/MyLogicDetector) plus
+# whatever ablation flags (use_graph_knn etc) are explicitly turned on -- skips MCM's
+# CLIP/HuggingFace load too, the slowest part of a normal run. Individual detectors can
+# still be flipped independently, e.g. `use_baselines=false use_vim=true`, since each
+# reads `cfg.get("use_<name>", use_baselines)`.
+use_baselines: true
+
+mln:
+  # statistic of a formula (compiler.GROUNDINGS): leading = ground the leading forall chain
+  # (default since 2026-10-31); prenex = polarity rule (all results up to 2026-10-31, equal to
+  # leading on every KB formula); clausal = R&D Table 2; counting = original sgr-ood compiler
+  grounding: leading
+  train_on: "CUB200-train"
+  # pseudo = pseudo-likelihood, relation channels (cfg.relations) flipped over object pairs
+  # (since 2026-11-01); pseudo-legacy = sgr-ood (channel type guessed from the value count, so
+  # rel_position was never flipped on pairs; on CUB-200 channels got each other's value ranges)
+  loss: "pseudo"
+  epochs: 5  # L-BFGS iterations (max_iter) on the full batch; 1 = the paper's single step
+  line_search: strong_wolfe  # null = fixed-lr step (the paper); 1/5/20/100 sweep: scripts/run-iter-sweep.sh
+  batch_size: 400000
+  lr: 0.1
+  progress: False
+  init: 0.0

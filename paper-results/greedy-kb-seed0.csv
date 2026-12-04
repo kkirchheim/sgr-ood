@@ -1,0 +1,8 @@
+# MLN-OOD rows of Table 1: seed-0 results of kirchheim2025improving's MLN with greedy KBs mined with base
+# detector ViM (rows 'MLN, Myopic' and 'ViM+MLN, Myopic' of the 10-seed experiments of that line of work;
+# computed with its own code base, not this repository). AUROC/FPR95 already averaged over the five OOD sets.
+dataset,method,AUROC,FPR95
+celeb-a,MLN(kirchheim),72.19358205795288,52.14200019836426
+celeb-a,MLN(kirchheim)+ViM,99.932222366333,0.2419999975245446
+rival10,MLN(kirchheim),70.51822602748871,84.07113134860992
+rival10,MLN(kirchheim)+ViM,98.17835807800292,7.499053943902254

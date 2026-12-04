@@ -1,0 +1,15 @@
+# Evaluation config for the rotated-CelebA spatial-reasoning experiment.
+# Inherits everything from test.yaml and only swaps the OOD datasets for the
+# rotated variants, so they stay out of the default evaluation.
+#
+# Run, e.g.:
+#   python test.py --config-name test-rotated constraints=expert
+#   python test.py --config-name test-rotated constraints=llm
+defaults:
+  - test
+  - _self_
+
+datasets:
+  - "CelebA-rot90-split-0"
+  - "CelebA-rot180-split-0"
+  - "CelebA-rot270-split-0"

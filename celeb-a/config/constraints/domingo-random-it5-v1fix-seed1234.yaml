@@ -1,0 +1,9 @@
+- exists x aspect(x)=wide
+- exists x label(x)=a_mouth
+- exists x size(x)=medium and size(x)=medium
+- forall x aspect(x)=wide
+- forall x aspect(x)=wide -> size(x)=small
+- forall x exists y containment(x,y)=inside and size(x)=medium
+- forall x exists y rel_position(x,y)=above or size(x)=small
+- forall x location(x)=upper_right -> label(x)=earrings
+- forall x size(x)=large and size(x)=medium

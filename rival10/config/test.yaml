@@ -1,0 +1,168 @@
+defaults:
+  - _self_
+  - optional local: default
+  - constraints: domingo-llm-it5-v1fix-seed1234
+  - override hydra/job_logging: colorlog
+  - override hydra/hydra_logging: colorlog
+
+# For eval_population.py — path to constraint mining run output directory
+run_dir: "outputs/"
+output: null  # default: {run_dir}/population_eval.csv
+cache: null   # default: {run_dir}/population_eval_cache.json
+
+hydra:
+  job_logging:
+    handlers:
+      file:
+        filename: ${hydra.runtime.output_dir}/${hydra.job.name}.log
+
+n_seeds: 1
+device: "cuda"
+
+# perception-robustness study: when set (e.g. "drop-0.25"), evaluate_all()
+# loads `{name}-o{max_objects}-corrupt-{corrupt_suffix}.graph.pt` for the
+# ID-test + OOD graphs instead of the clean tensors. MLN training data
+# (mln.train_on) is unaffected -- weights are always fit on clean data.
+corrupt_suffix: null
+
+# NOTE: "resnet50" (not "resnet50-pretrained") is correct -- that older
+# checkpoint predates the long_snout/label mislabeling bugfix (see memory:
+# project_rival10_label_bug / project_da_mln_detector). Every locked-in
+# result in this repo was produced with backbone=resnet50; scripts loading
+# this config without an explicit override now get the same, correct default.
+backbone: "resnet50"
+
+fit_score_dist_on: "RIVAL10-train"
+fit_score_dist: "uniform" # "genextreme"
+
+# where in the "label-labels" (all-19-RIVAL10-attributes) tensor the true
+# 10-way "label" column actually is -- confirmed via
+# RIVAL10.attribute_index_map (dataset.py) and empirically (the true label
+# takes values 0-9, matching the classifier's 10-way head; index 0 is
+# "long_snout", binary). Only affects detectors that need true per-class
+# labels (Mahalanobis, SHE); ViM/DICE ignore label values and were
+# unaffected by this being wrong.
+target_att_index: 18
+
+# on which dataset to evaluate as ID
+validate_on: "RIVAL10-test"
+
+paths:
+  root: "${oc.env:SGR_DATA}/datasets/"
+  models: "${oc.env:SGR_DATA}/rival10/models/${backbone}/"
+  predictions: "${oc.env:SGR_DATA}/rival10/predictions/${backbone}/"
+  predictions_dino: "${oc.env:SGR_DATA}/rival10/predictions/dino/"
+
+
+datasets:
+#  - "LSUNCrop"
+#  - "LSUNResize"
+ # - "Textures"
+#  - "TinyImageNetCrop"
+#  - "TinyImageNetResize"
+  - "Places365"
+  - "iNaturalist"
+#  - "GaussianNoise"
+#  - "UniformNoise"
+  - "ImageNetO"
+  - "FoolingImages"
+  - "NINCO"
+
+
+
+classes:
+- "wing"
+- "beak"
+- "eye"
+- "leg"
+- "wheel"
+- "horns"
+- "ear"
+- "tail"
+- "truck"
+- "car"
+- "plane"
+- "ship"
+- "cat"
+- "dog"
+- "horse"
+- "zebra"
+- "deer"
+- "frog"
+- "bird"
+- "text"
+- "head"
+- "water"
+- "license_plate"
+- "road"
+- "branch"
+- "tongue"
+- "chimney"
+- "sail"
+
+attributes:
+- "label"
+- "size"
+- "location"
+- "aspect"
+
+
+relations:
+- "rel_position"
+- "containment"
+
+
+
+target_att: "label"
+
+max_objects: 5
+use_label_only_mln: false
+use_label_only_logic: false
+use_unary_only_mln: true
+use_relations_only_mln: false
+use_presence_only_mln: false
+use_normalized_mln: false      # naive domain-size normalization: count / P**k
+use_damln_mln: false           # Domain-Size Aware MLN (Mittal et al. 2019): count / P**(V - a_min)
+use_object_freq: false         # control baseline: avg -log p(label), no logic/MLN at all
+use_object_count: false        # control baseline: raw -(# detected objects), no fitting at all
+use_relation_freq: false       # control baseline: avg -log p(subj label, relation, obj label)
+use_graph_knn: false           # control baseline: kNN distance over flattened scene-graph atom counts
+use_graph_knn_kb_restricted: false  # fairness control: GraphKNN restricted to exactly the atoms the
+                                # currently-loaded `constraints:` KB references (not the full vocab) --
+                                # see graph_detector.py's build_graph_knn_detector_kb_restricted
+use_atom_freq_kb_restricted: false  # empirical-frequency density (Laplace-smoothed) over the same
+                                # KB-restricted atoms -- correct control for low-dim discrete count
+                                # vectors, where kNN degenerates (see AtomFreqDetector). NOTE: superseded
+                                # by use_*_mln_features below for LLM/evolved KBs (found lossy for any
+                                # forall/implication constraint, see 2026-09-19 within-group diagnostic)
+use_graph_knn_mln_features: false   # lossless-by-construction control: kNN over n(x), the MLN's own
+                                # per-constraint satisfaction-count features (mln.constraints are exactly
+                                # what MLN.score() sums) -- see graph_detector.py's MLNFeatureVocab
+use_atom_freq_mln_features: false   # empirical-frequency density over the same lossless n(x)
+graph_knn_k: 65                # tuned via Textures-val HPO; true optimum is a knife-edge jump at k=58->60
+                                # (75% of Textures images get zero detections, tying at distance 0 with the
+                                # ~58 all-zero rows in RIVAL10-train's own reference set for k<~59 -- inverts
+                                # the score direction below that threshold). k=65 gives safety margin past the
+                                # jump. See experiments/2026-09-19-graph-knn-baseline-promotion.md.
+
+# Per-detector opt-out guards in initialize_detectors() (test.py), see cub200/config/
+# test.yaml's comment for the full explanation. use_baselines=false skips every neural
+# baseline + MLN+X fusion, running only SGR plus explicitly-enabled ablation flags.
+use_baselines: true
+
+mln:
+  # statistic of a formula (compiler.GROUNDINGS): leading = ground the leading forall chain
+  # (default since 2026-10-31); prenex = polarity rule (all results up to 2026-10-31, equal to
+  # leading on every KB formula); clausal = R&D Table 2; counting = original sgr-ood compiler
+  grounding: leading
+  train_on: "RIVAL10-train"
+  # pseudo = pseudo-likelihood, relation channels (cfg.relations) flipped over object pairs
+  # (since 2026-11-01); pseudo-legacy = sgr-ood (channel type guessed from the value count, so
+  # rel_position was never flipped on pairs; on CUB-200 channels got each other's value ranges)
+  loss: "pseudo"
+  epochs: 5  # L-BFGS iterations (max_iter) on the full batch; 1 = the paper's single step
+  line_search: strong_wolfe  # null = fixed-lr step (the paper); 1/5/20/100 sweep: scripts/run-iter-sweep.sh
+  batch_size: 400000
+  lr: 0.1
+  progress: False
+  init: 0.0

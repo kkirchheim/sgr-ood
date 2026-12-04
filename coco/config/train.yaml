@@ -1,0 +1,29 @@
+defaults:
+  - _self_
+  - optional local: default
+  - override hydra/job_logging: colorlog
+  - override hydra/hydra_logging: colorlog
+
+hydra:
+  job_logging:
+    handlers:
+      file:
+        filename: ${hydra.runtime.output_dir}/${hydra.job.name}.log
+
+
+n_seeds: 1
+epochs: 10
+device: "cuda"
+
+backbone: "resnet50-multilabel"
+
+pretrained: True
+
+inference:
+  batch_size: 128
+  workers: 16
+
+paths:
+  datasets: "${oc.env:SGR_DATA}/datasets/"
+  models: "${oc.env:SGR_DATA}/coco/models/${backbone}/"
+  predictions: "${oc.env:SGR_DATA}/coco/predictions/${backbone}/"

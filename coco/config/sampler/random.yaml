@@ -1,0 +1,3 @@
+_target_: myevo.RandomSampler
+max_depth: 2
+init_number_constraints: 5

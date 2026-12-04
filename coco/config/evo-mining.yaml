@@ -1,0 +1,263 @@
+defaults:
+  - _self_
+  - optional local: default
+  - selector: pareto
+  - sampler: llm
+  - mutation: default
+  - override hydra/job_logging: colorlog
+  - override hydra/hydra_logging: colorlog
+
+
+hydra:
+  job_logging:
+    handlers:
+      file:
+        filename: ${hydra.runtime.output_dir}/${hydra.job.name}.log
+  job:
+    chdir: False
+  run:
+    dir: ./outputs/${oc.env:SLURM_JOB_ID}/
+
+
+seed: 1234
+
+# Make the search reproducible at a fixed `seed`: derive each individual's RNG stream from
+# its task index rather than from the worker that happened to get it, and reseed
+# crossover/mutation per child. Off by default so historical behaviour is unchanged.
+deterministic_rng: false
+# device: "cpu"
+backbone: "resnet50"
+log_every: 10
+max_objects: 8
+
+n_generations: 100
+population_size: 1000
+
+crossover:
+  _target_: myevo.RandomSubsetCrossover
+
+paths:
+  predictions_root: "${oc.env:SGR_DATA}/coco/predictions/"
+  predictions: "${paths.predictions_root}/${backbone}/"
+  predictions_dino: "${paths.predictions_root}/dino/"
+  datasets: "../data/"
+
+objective:
+  _target_: myevo.FitnessAUROC
+  alpha: 0.0
+  compiler: None
+  domain: None
+  n_seeds: 1
+  dataset: "Textures"
+  validate_on: "COCO-train"
+  train_on: "COCO-train"
+  paths: ${paths}
+
+  mln:
+    # statistic of a formula (compiler.GROUNDINGS): leading = ground the leading forall chain
+    # (default since 2026-10-31); prenex = polarity rule (all results up to 2026-10-31, equal to
+    # leading on every KB formula); clausal = R&D Table 2; counting = original sgr-ood compiler
+    grounding: leading
+    # pseudo = pseudo-likelihood, relation channels (cfg.relations) flipped over object pairs
+    # (since 2026-11-01); pseudo-legacy = sgr-ood (channel type guessed from the value count, so
+    # rel_position was never flipped on pairs; on CUB-200 channels got each other's value ranges)
+    loss: "pseudo"
+    device: "cuda"
+    epochs: 5  # L-BFGS iterations (max_iter) on the full batch; 1 = the paper's single step
+    line_search: strong_wolfe  # null = fixed-lr step (the paper); 1/5/20/100 sweep: scripts/run-iter-sweep.sh
+    pll_batch_size: 1024
+    batch_size: 2048
+    lr: 0.1
+    progress: False
+    init: 0.0
+    max_objects: ${max_objects}
+
+
+operators:
+  - "and"
+  - "->"
+  - "or"
+
+
+attributes:
+- "label"
+- "size"
+- "location"
+- "aspect"
+
+
+relations:
+- "rel_position"
+- "containment"
+
+
+# 80 COCO categories. dino_labels is what we send to Grounding DINO
+# (raw category names). classes is the underscore-normalized form used as
+# label-tokens in the compiled constraint grammar.
+dino_labels:
+- "person"
+- "bicycle"
+- "car"
+- "motorcycle"
+- "airplane"
+- "bus"
+- "train"
+- "truck"
+- "boat"
+- "traffic light"
+- "fire hydrant"
+- "stop sign"
+- "parking meter"
+- "bench"
+- "bird"
+- "cat"
+- "dog"
+- "horse"
+- "sheep"
+- "cow"
+- "elephant"
+- "bear"
+- "zebra"
+- "giraffe"
+- "backpack"
+- "umbrella"
+- "handbag"
+- "tie"
+- "suitcase"
+- "frisbee"
+- "skis"
+- "snowboard"
+- "sports ball"
+- "kite"
+- "baseball bat"
+- "baseball glove"
+- "skateboard"
+- "surfboard"
+- "tennis racket"
+- "bottle"
+- "wine glass"
+- "cup"
+- "fork"
+- "knife"
+- "spoon"
+- "bowl"
+- "banana"
+- "apple"
+- "sandwich"
+- "orange"
+- "broccoli"
+- "carrot"
+- "hot dog"
+- "pizza"
+- "donut"
+- "cake"
+- "chair"
+- "couch"
+- "potted plant"
+- "bed"
+- "dining table"
+- "toilet"
+- "tv"
+- "laptop"
+- "mouse"
+- "remote"
+- "keyboard"
+- "cell phone"
+- "microwave"
+- "oven"
+- "toaster"
+- "sink"
+- "refrigerator"
+- "book"
+- "clock"
+- "vase"
+- "scissors"
+- "teddy bear"
+- "hair drier"
+- "toothbrush"
+
+
+classes:
+- "person"
+- "bicycle"
+- "car"
+- "motorcycle"
+- "airplane"
+- "bus"
+- "train"
+- "truck"
+- "boat"
+- "traffic_light"
+- "fire_hydrant"
+- "stop_sign"
+- "parking_meter"
+- "bench"
+- "bird"
+- "cat"
+- "dog"
+- "horse"
+- "sheep"
+- "cow"
+- "elephant"
+- "bear"
+- "zebra"
+- "giraffe"
+- "backpack"
+- "umbrella"
+- "handbag"
+- "tie"
+- "suitcase"
+- "frisbee"
+- "skis"
+- "snowboard"
+- "sports_ball"
+- "kite"
+- "baseball_bat"
+- "baseball_glove"
+- "skateboard"
+- "surfboard"
+- "tennis_racket"
+- "bottle"
+- "wine_glass"
+- "cup"
+- "fork"
+- "knife"
+- "spoon"
+- "bowl"
+- "banana"
+- "apple"
+- "sandwich"
+- "orange"
+- "broccoli"
+- "carrot"
+- "hot_dog"
+- "pizza"
+- "donut"
+- "cake"
+- "chair"
+- "couch"
+- "potted_plant"
+- "bed"
+- "dining_table"
+- "toilet"
+- "tv"
+- "laptop"
+- "mouse"
+- "remote"
+- "keyboard"
+- "cell_phone"
+- "microwave"
+- "oven"
+- "toaster"
+- "sink"
+- "refrigerator"
+- "book"
+- "clock"
+- "vase"
+- "scissors"
+- "teddy_bear"
+- "hair_drier"
+- "toothbrush"
+
+
+

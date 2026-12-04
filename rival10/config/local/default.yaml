@@ -1,0 +1,13 @@
+# @package _global_
+# Data locations for rival10, under $SGR_DATA (see README).
+# Every reported result uses the "resnet50" checkpoint (retrained after a label fix in the
+# RIVAL10 loader; an older "resnet50-pretrained" checkpoint predates it).
+
+backbone: "resnet50"
+
+paths:
+  predictions_root: "${oc.env:SGR_DATA}/rival10/predictions/"
+  predictions: "${paths.predictions_root}/${backbone}/"
+  predictions_dino: "${paths.predictions_root}/dino/"
+  datasets: "${oc.env:SGR_DATA}/datasets/"
+  models: "${oc.env:SGR_DATA}/rival10/models/${backbone}/"

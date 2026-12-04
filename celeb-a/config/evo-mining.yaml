@@ -1,0 +1,145 @@
+defaults:
+  - _self_
+  - optional local: default
+  - selector: pareto
+  - sampler: llm
+  - mutation: default
+  - override hydra/job_logging: colorlog
+  - override hydra/hydra_logging: colorlog
+
+
+
+hydra:
+  job_logging:
+    handlers:
+      file:
+        filename: ${hydra.runtime.output_dir}/${hydra.job.name}.log
+  job:
+    chdir: False
+  run:
+    dir: ./outputs/${oc.env:SLURM_JOB_ID}/
+
+
+seed: 1234
+
+# Make the search reproducible at a fixed `seed`: derive each individual's RNG stream from
+# its task index rather than from the worker that happened to get it, and reseed
+# crossover/mutation per child. Off by default so historical behaviour is unchanged.
+deterministic_rng: false
+device: "cpu"
+backbone: "resnet50"
+
+# Used only by extract.py -- which classifier/data-split seed(s) to run
+# Grounding DINO extraction for (matches train.py's convention). Unrelated to
+# the `seed` field above, which seeds the evolutionary search's own RNG.
+n_seeds: 1
+start_seed: 0
+
+log_every: 10
+
+max_objects: 5
+init_num_constraints: 5
+n_generations: 100
+population_size: 1000
+
+crossover:
+  _target_: myevo.RandomSubsetCrossover
+
+
+objective:
+  _target_: myevo.FitnessAUROC
+  alpha: 0.0
+  compiler: None
+  domain: None
+  n_seeds: 1
+  dataset: "Textures"
+  validate_on: "CelebA-train-split-0"
+  train_on: "CelebA-train-split-0"
+  paths: ${paths}
+
+  mln:
+    # statistic of a formula (compiler.GROUNDINGS): leading = ground the leading forall chain
+    # (default since 2026-10-31); prenex = polarity rule (all results up to 2026-10-31, equal to
+    # leading on every KB formula); clausal = R&D Table 2; counting = original sgr-ood compiler
+    grounding: leading
+    # pseudo = pseudo-likelihood, relation channels (cfg.relations) flipped over object pairs
+    # (since 2026-11-01); pseudo-legacy = sgr-ood (channel type guessed from the value count, so
+    # rel_position was never flipped on pairs; on CUB-200 channels got each other's value ranges)
+    loss: "pseudo"
+    device: "cuda"
+    epochs: 5  # L-BFGS iterations (max_iter) on the full batch; 1 = the paper's single step
+    line_search: strong_wolfe  # null = fixed-lr step (the paper); 1/5/20/100 sweep: scripts/run-iter-sweep.sh
+    pll_batch_size: 10000
+    lr: 0.1
+    progress: False
+    init: 0.0
+    max_objects: ${max_objects}
+
+
+
+operators:
+  - "and"
+  - "->"
+  - "or"
+
+
+
+paths:
+  predictions_root: "${oc.env:SGR_DATA}/celeb-a/predictions/"
+  predictions: "${paths.predictions_root}/${backbone}/"
+  predictions_dino: "${paths.predictions_root}/dino/"
+  datasets: "../data/"
+
+
+
+
+attributes:
+- "label"
+- "size"
+- "location"
+- "aspect"
+
+
+relations:
+- "rel_position"
+- "containment"
+
+
+classes:
+  - "an_eye"
+  - "a_face"
+  - "a_head"
+  - "a_mouth"
+  - "an_ear"
+  - "a_nose"
+  - "a_forehead"
+  - "a_chin"
+  - "a_woman"
+  - "a_man"
+  - "a_neck"
+  - "a_hat"
+  - "earrings"
+  - "a_necklace"
+  - "a_tie"
+  - "a_scarf"
+  - "hair"
+
+
+dino_labels:
+- "an eye"
+- "face"
+- "head"
+- "mouth"
+- "an ear"
+- "nose"
+- "forehead"
+- "chin"
+- "woman"
+- "man"
+- "neck"
+- "hat"
+- "an earring"
+- "necklace"
+- "tie"
+- "scarf"
+- "hair"

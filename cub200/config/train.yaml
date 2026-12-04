@@ -1,0 +1,33 @@
+defaults:
+  - _self_
+  - optional local: default
+  - override hydra/job_logging: colorlog
+  - override hydra/hydra_logging: colorlog
+
+hydra:
+  job_logging:
+    handlers:
+      file:
+        filename: ${hydra.runtime.output_dir}/${hydra.job.name}.log
+
+
+n_seeds: 1
+start_seed: 0
+epochs: 50
+device: "cuda"
+
+backbone: "resnet50-pretrained"  # ImageNet-pretrained ResNet-50 fine-tuned on CUB-200 (the name test.yaml reads)
+
+pretrained: True
+
+inference:
+  batch_size: 128
+  workers: 16
+
+paths:
+  root: "${oc.env:SGR_DATA}/datasets/"
+  models: "${oc.env:SGR_DATA}/cub200/models/${backbone}/"
+  predictions: "${oc.env:SGR_DATA}/cub200/predictions/${backbone}/"
+
+attributes:
+- class

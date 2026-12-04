@@ -1,0 +1,7 @@
+- exists x label(x)=a_bird
+- exists x location(x)=center and label(x)=a_bird
+- exists x location(x)=lower_left
+- exists x size(x)=small
+- forall x exists y containment(x,y)=inside or label(x)=a_bird
+- forall x exists y containment(x,y)=outside and label(x)=a_head
+- forall x pattern(x)=multi_colored and location(x)=center

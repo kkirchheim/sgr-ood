@@ -1,0 +1,20 @@
+# Conjunctive ("positive-evidence") reformulation of the CANONICAL CUB-200 expert KB
+# (= expert-v5, the version the rerun table uses). v5 is already pure-unary existence
+# except for 2 trailing implications; convert those to presence-of-correct-instance:
+#   forall x a_eye -> size=small and aspect=square  =>  exists x (a_eye and size=small and aspect=square)
+#   forall x a_bird -> location=center              => DROP (redundant: the
+#       existence form `exists x a_bird and location=center` is already line 10).
+# See [[project_conjunctive_kb]].
+
+- exists x label(x) = a_head
+- exists x label(x) = a_breast
+- exists x label(x) = a_wing
+- exists x label(x) = a_leg
+- exists x label(x) = a_belly
+- exists x label(x) = a_eye
+- exists x label(x) = a_throat
+- exists x label(x) = a_beak and size(x) = small
+- exists x label(x) = a_bird and size(x) = large
+- exists x label(x) = a_bird and location(x) = center
+
+- exists x (label(x) = a_eye and size(x) = small and aspect(x) = square)

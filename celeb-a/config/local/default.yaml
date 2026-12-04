@@ -1,0 +1,10 @@
+# @package _global_
+
+paths:
+  predictions_root: "${oc.env:SGR_DATA}/celeb-a/predictions/"
+  predictions: "${paths.predictions_root}/${backbone}/"
+  predictions_dino: "${paths.predictions_root}/dino/"
+  datasets: "${oc.env:SGR_DATA}/datasets/"
+  models: "${oc.env:SGR_DATA}/celeb-a/models/${backbone}/"
+
+

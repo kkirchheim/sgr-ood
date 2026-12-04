@@ -1,0 +1,155 @@
+defaults:
+  - _self_
+  - optional local: default
+  - constraints: domingo-llm-it5-v1fix-seed1234
+  - override hydra/job_logging: colorlog
+  - override hydra/hydra_logging: colorlog
+
+hydra:
+  job_logging:
+    handlers:
+      file:
+        filename: ${hydra.runtime.output_dir}/${hydra.job.name}.log
+
+n_seeds: 1
+device: "cuda"
+
+backbone: "resnet50-multilabel"
+
+fit_score_dist_on: "COCO-train"
+fit_score_dist: "uniform"
+
+target_att: "label"
+target_att_index: 0
+
+# on which dataset to evaluate as ID
+validate_on: "COCO-val"
+
+paths:
+  root: "${oc.env:SGR_DATA}/datasets/"
+  models: "${oc.env:SGR_DATA}/coco/models/${backbone}/"
+  predictions: "${oc.env:SGR_DATA}/coco/predictions/${backbone}/"
+  predictions_dino: "${oc.env:SGR_DATA}/coco/predictions/dino/"
+
+datasets:
+- "Places365"
+- "iNaturalist"
+- "ImageNetO"
+- "FoolingImages"
+- "NINCO"
+- "Textures"
+
+
+attributes:
+- "label"
+- "size"
+- "location"
+- "aspect"
+
+
+relations:
+- "rel_position"
+- "containment"
+
+
+classes:
+- "person"
+- "bicycle"
+- "car"
+- "motorcycle"
+- "airplane"
+- "bus"
+- "train"
+- "truck"
+- "boat"
+- "traffic_light"
+- "fire_hydrant"
+- "stop_sign"
+- "parking_meter"
+- "bench"
+- "bird"
+- "cat"
+- "dog"
+- "horse"
+- "sheep"
+- "cow"
+- "elephant"
+- "bear"
+- "zebra"
+- "giraffe"
+- "backpack"
+- "umbrella"
+- "handbag"
+- "tie"
+- "suitcase"
+- "frisbee"
+- "skis"
+- "snowboard"
+- "sports_ball"
+- "kite"
+- "baseball_bat"
+- "baseball_glove"
+- "skateboard"
+- "surfboard"
+- "tennis_racket"
+- "bottle"
+- "wine_glass"
+- "cup"
+- "fork"
+- "knife"
+- "spoon"
+- "bowl"
+- "banana"
+- "apple"
+- "sandwich"
+- "orange"
+- "broccoli"
+- "carrot"
+- "hot_dog"
+- "pizza"
+- "donut"
+- "cake"
+- "chair"
+- "couch"
+- "potted_plant"
+- "bed"
+- "dining_table"
+- "toilet"
+- "tv"
+- "laptop"
+- "mouse"
+- "remote"
+- "keyboard"
+- "cell_phone"
+- "microwave"
+- "oven"
+- "toaster"
+- "sink"
+- "refrigerator"
+- "book"
+- "clock"
+- "vase"
+- "scissors"
+- "teddy_bear"
+- "hair_drier"
+- "toothbrush"
+
+
+max_objects: 8
+
+mln:
+  # statistic of a formula (compiler.GROUNDINGS): leading = ground the leading forall chain
+  # (default since 2026-10-31); prenex = polarity rule (all results up to 2026-10-31, equal to
+  # leading on every KB formula); clausal = R&D Table 2; counting = original sgr-ood compiler
+  grounding: leading
+  train_on: "COCO-train"
+  # pseudo = pseudo-likelihood, relation channels (cfg.relations) flipped over object pairs
+  # (since 2026-11-01); pseudo-legacy = sgr-ood (channel type guessed from the value count, so
+  # rel_position was never flipped on pairs; on CUB-200 channels got each other's value ranges)
+  loss: "pseudo"
+  epochs: 5  # L-BFGS iterations (max_iter) on the full batch; 1 = the paper's single step
+  line_search: strong_wolfe  # null = fixed-lr step (the paper); 1/5/20/100 sweep: scripts/run-iter-sweep.sh
+  lr: 0.1
+  progress: False
+  init: 0.0
+  pll_batch_size: null

@@ -1,0 +1,9 @@
+- exists x aspect(x)=square and label(x)=frog
+- exists x location(x)=center
+- forall x aspect(x)=square
+- forall x aspect(x)=wide or size(x)=small
+- forall x forall y size(x)=small or containment(x,y)=inside
+- forall x location(x)=center
+- forall x location(x)=upper_left or size(x)=large
+- forall x size(x)=large -> label(x)=deer
+- forall x size(x)=large or label(x)=truck

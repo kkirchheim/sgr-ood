@@ -1,0 +1,15 @@
+# @package _global_
+# Data locations for coco, under $SGR_DATA (see README).
+# NOTE: unlike rival10/cub200/celeb-a, coco's scene-graph (.graph.pt) files
+# sit directly in predictions/ (no dino/ subdirectory), and models/ has no
+# per-backbone subfolder -- matches what's actually on disk here, not the
+# convention the other 3 datasets use.
+
+backbone: "resnet-50"
+
+paths:
+  predictions_root: "${oc.env:SGR_DATA}/coco/predictions/"
+  predictions: "${paths.predictions_root}/${backbone}/"
+  predictions_dino: "${paths.predictions_root}"
+  datasets: "${oc.env:SGR_DATA}/datasets/"
+  models: "${oc.env:SGR_DATA}/coco/models/"

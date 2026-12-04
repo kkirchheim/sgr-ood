@@ -1,0 +1,38 @@
+# expert-conj with every existential quantifier replaced by a universal one (user, 2026-11-03).
+# Under the leading grounding the leading foralls are grounded, so each formula counts objects
+# (or object pairs) instead of indicating presence: forall x label(x) = tail counts tails,
+# forall x forall y label(x) = car and label(y) = wheel counts car-wheel pairs.
+
+- forall x location(x) = center
+- forall x size(x) = medium
+- forall x size(x) = large
+- forall x size(x) = small
+
+- forall x label(x) = tail
+- forall x label(x) = eye
+- forall x label(x) = wheel
+- forall x label(x) = car
+- forall x label(x) = truck
+- forall x label(x) = ship
+- forall x label(x) = plane
+- forall x label(x) = cat
+- forall x label(x) = dog
+- forall x label(x) = deer
+- forall x label(x) = horse
+- forall x label(x) = zebra
+- forall x label(x) = frog
+- forall x label(x) = bird
+
+- forall x (label(x) = wheel and size(x) = small)
+- forall x (label(x) = eye and size(x) = small)
+
+- forall x forall y label(x) = car and label(y) = wheel
+- forall x forall y label(x) = truck and label(y) = wheel
+- forall x forall y label(x) = dog and label(y) = eye
+- forall x forall y label(x) = cat and label(y) = eye
+- forall x forall y label(x) = deer and label(y) = horns
+- forall x forall y label(x) = plane and label(y) = wing
+- forall x forall y label(x) = bird and label(y) = wing
+- forall x forall y label(x) = horse and label(y) = tail
+- forall x forall y label(x) = dog and label(y) = tail
+- forall x forall y label(x) = car and label(y) = road
